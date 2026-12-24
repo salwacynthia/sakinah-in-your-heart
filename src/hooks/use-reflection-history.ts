@@ -14,13 +14,10 @@ export interface HistoryEntry {
   asmaulHusnaArabic: string;
   asmaulHusnaBengali: string;
   asmaulHusnaExplanation: string;
-  isShared: boolean;
-  authorId?: string;
-  authorName?: string;
   timestamp: number;
 }
 
-export type NewEntry = Omit<HistoryEntry, "id" | "timestamp" | "isShared" | "authorId" | "authorName">;
+export type NewEntry = Omit<HistoryEntry, "id" | "timestamp">;
 
 const STORAGE_KEY = "sakinah-reflection-history";
 const MAX = 100;
@@ -31,7 +28,7 @@ function read(): HistoryEntry[] {
     return Array.isArray(raw)
       ? raw.map((e: any) => ({
           hadith: "", asmaulHusnaArabic: "", asmaulHusnaBengali: "", asmaulHusnaExplanation: "",
-          ...e, isShared: !!e.isShared,
+          ...e,
         }))
       : [];
   } catch {
@@ -53,15 +50,11 @@ export function useReflectionHistory() {
 
   const addEntry = useCallback((entry: NewEntry): string => {
     const id = crypto.randomUUID();
-    update((prev) => [{ ...entry, id, timestamp: Date.now(), isShared: false }, ...prev]);
+    update((prev) => [{ ...entry, id, timestamp: Date.now() }, ...prev]);
     return id;
-  }, [update]);
-
-  const setShared = useCallback((id: string, shared: boolean) => {
-    update((prev) => prev.map((e) => (e.id === id ? { ...e, isShared: shared } : e)));
   }, [update]);
 
   const clearHistory = useCallback(() => update(() => []), [update]);
 
-  return { history, addEntry, setShared, clearHistory };
+  return { history, addEntry, clearHistory };
 }

@@ -1,7 +1,8 @@
-project_id = "petyarrzddqeyrxbowkq"
+# Local identifier for the Supabase CLI. The remote project is attached with
+# `supabase link --project-ref <ref>`, so this does not need to match it.
+project_id = "sakinah"
 
+# The platform JWT check is off on purpose: the functions verify the token themselves
+# (admin.auth.getUser), which works with the new publishable API keys.
 [functions.sakinah-guidance]
-verify_jwt = false
-
-[functions.circle]
 verify_jwt = false

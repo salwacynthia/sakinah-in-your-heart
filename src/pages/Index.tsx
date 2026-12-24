@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Leaf, Heart, Sparkles, RotateCcw, Share2, Users } from "lucide-react";
+import { Leaf, Heart, Sparkles, RotateCcw, Share2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ensureSession } from "@/lib/session";
+import { legalConfigured } from "@/legal";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { useReflectionHistory, HistoryEntry } from "@/hooks/use-reflection-history";
-import { useCircle } from "@/hooks/use-circle";
 import ResultCard from "@/components/ResultCard";
 import HadithCard from "@/components/HadithCard";
 import LoadingAnimation from "@/components/LoadingAnimation";
@@ -29,12 +30,7 @@ const Index = () => {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<GuidanceResult | null>(null);
-  const { history, addEntry, setShared, clearHistory } = useReflectionHistory();
-  const circle = useCircle();
-  const [entryId, setEntryId] = useState<string | null>(null);
-  const [entryIsMine, setEntryIsMine] = useState(true);
-  const [sharing, setSharing] = useState(false);
-  const entryShared = !!history.find((h) => h.id === entryId)?.isShared;
+  const { history, addEntry, clearHistory } = useReflectionHistory();
 
   const handleSubmit = async () => {
     if (!query.trim()) return;
@@ -42,6 +38,7 @@ const Index = () => {
     setLoading(true);
 
     try {
+      await ensureSession();
       const { data, error } = await supabase.functions.invoke(
         "sakinah-guidance",
         {
@@ -58,7 +55,7 @@ const Index = () => {
 
       const guidanceResult = data as GuidanceResult;
       setResult(guidanceResult);
-      const newId = addEntry({
+      addEntry({
         query,
         ayat: guidanceResult.ayat,
         ayatReference: guidanceResult.ayatReference,
@@ -72,10 +69,6 @@ const Index = () => {
         asmaulHusnaBengali: guidanceResult.asmaulHusnaBengali || "",
         asmaulHusnaExplanation: guidanceResult.asmaulHusnaExplanation || "",
       });
-      if (newId) {
-        setEntryId(newId);
-        setEntryIsMine(true);
-      }
     } catch (e: any) {
       console.error("Guidance error:", e);
       toast({
@@ -103,31 +96,11 @@ const Index = () => {
       hadithSource: entry.hadithSource,
     });
     setQuery(entry.query);
-    setEntryId(entry.id);
-    setEntryIsMine(!entry.authorId);
-  };
-
-  const handleToggleShare = async (id?: string) => {
-    const target = history.find((h) => h.id === (id ?? entryId));
-    if (!target) return;
-    setSharing(true);
-    try {
-      if (target.isShared) await circle.unshare(target.id);
-      else await circle.share(target);
-      setShared(target.id, !target.isShared);
-      toast({ title: !target.isShared ? "Shared with your family circle" : "Kept private again" });
-    } catch (e: any) {
-      toast({ title: e.message || "Couldn't update sharing", variant: "destructive" });
-    } finally {
-      setSharing(false);
-    }
   };
 
   const handleReset = () => {
     setResult(null);
     setQuery("");
-    setEntryId(null);
-    setEntryIsMine(true);
   };
 
   return (
@@ -147,16 +120,9 @@ const Index = () => {
         <div className="flex items-center gap-1">
           <HistoryDrawer
             history={history}
-            familyEntries={circle.familyEntries}
-            inCircle={!!circle.membership}
-            onOpen={circle.refresh}
-            onToggleShare={(entry) => handleToggleShare(entry.id)}
             onSelect={handleHistorySelect}
             onClear={clearHistory}
           />
-          <Link to="/circle" aria-label="Family Circle" className="p-2 rounded-full text-primary hover:bg-muted transition-colors">
-            <Users size={20} />
-          </Link>
         </div>
       </header>
 
@@ -253,21 +219,6 @@ const Index = () => {
                     <RotateCcw size={12} />
                     Ask again
                   </button>
-                  {circle.membership && entryIsMine && entryId && (
-                    <>
-                      <span className="text-border">·</span>
-                      <button
-                        onClick={() => handleToggleShare()}
-                        disabled={sharing}
-                        className={`text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 ${
-                          entryShared ? "text-primary" : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        <Users size={12} />
-                        {entryShared ? "Shared with family" : "Share with family"}
-                      </button>
-                    </>
-                  )}
                   <span className="text-border">·</span>
                   <button
                     onClick={async () => {
@@ -291,7 +242,9 @@ const Index = () => {
                       lines.push("", "— Sakinah AI");
                       try {
                         await navigator.clipboard.writeText(lines.join("\n"));
-                      } catch {}
+                      } catch {
+                        // Clipboard can be blocked (permissions, insecure context); sharing is best-effort.
+                      }
                     }}
                     className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
                   >
@@ -305,8 +258,18 @@ const Index = () => {
         </div>
       </main>
 
-      <footer className="py-4 text-center text-muted-foreground text-xs tracking-wide">
-        Seek peace. Trust the journey.
+      <footer className="py-4 px-4 text-center text-muted-foreground text-xs tracking-wide space-y-1">
+        <p>Seek peace. Trust the journey.</p>
+        <p className="text-[11px] text-muted-foreground/70">
+          Reflections are written by AI. Please verify verses and hadith with a trusted source.{" "}
+          <Link to="/privacy" className="underline hover:text-foreground">Privacy</Link>
+          {legalConfigured && (
+            <>
+              {" · "}
+              <Link to="/impressum" className="underline hover:text-foreground">Impressum</Link>
+            </>
+          )}
+        </p>
       </footer>
     </div>
   );

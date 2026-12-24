@@ -1,3 +1,8 @@
+-- Baseline schema: zero-login family circles.
+-- RLS is enabled with no policies on purpose: the browser can never read these
+-- tables directly. All access goes through the `circle` edge function, which uses
+-- the service role. Phase 3/4 of the launch plan replaces this with auth-based RLS.
+
 CREATE TABLE public.circles (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL UNIQUE,

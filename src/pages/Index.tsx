@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Leaf, Heart, Sparkles, RotateCcw, Share2 } from "lucide-react";
+import { Leaf, Heart, Sparkles, RotateCcw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ensureSession } from "@/lib/session";
 import { legalConfigured } from "@/legal";
@@ -11,6 +11,7 @@ import ResultCard from "@/components/ResultCard";
 import HadithCard from "@/components/HadithCard";
 import LoadingAnimation from "@/components/LoadingAnimation";
 import HistoryDrawer from "@/components/HistoryDrawer";
+import ShareMenu from "@/components/ShareMenu";
 
 interface GuidanceResult {
   asmaulHusnaArabic: string;
@@ -117,7 +118,16 @@ const Index = () => {
             SAKINAH
           </h1>
         </motion.div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-4">
+          {result && !loading && (
+            <button
+              onClick={handleReset}
+              className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+            >
+              <RotateCcw size={14} />
+              Ask again
+            </button>
+          )}
           <HistoryDrawer
             history={history}
             onSelect={handleHistorySelect}
@@ -149,6 +159,13 @@ const Index = () => {
                 <textarea
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter sends; Shift+Enter makes a new line. isComposing keeps Bengali/IME typing safe.
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      if (query.trim() && !loading) handleSubmit();
+                    }
+                  }}
                   placeholder={
                     "What is on your heart? (e.g., 'I feel lonely', 'Career stress is overwhelming me', 'Amar mon valo nei', 'I want to thank Allah for everything')"
                   }
@@ -165,6 +182,7 @@ const Index = () => {
                   <Sparkles size={16} />
                   Find Peace
                 </motion.button>
+                <p className="mt-3 text-[11px] text-muted-foreground/60">Press Enter to send, Shift+Enter for a new line</p>
               </motion.div>
             )}
 
@@ -220,37 +238,7 @@ const Index = () => {
                     Ask again
                   </button>
                   <span className="text-border">·</span>
-                  <button
-                    onClick={async () => {
-                      const lines = [
-                        `📖 ${result.ayatReference}`,
-                        `"${result.ayat}"`,
-                        "",
-                        `↳ ${result.bengaliTranslation}`,
-                        "",
-                        `✦ ${result.reflection}`,
-                      ];
-
-                      if (result.hadithBengali) {
-                        lines.push(
-                          "",
-                          `🕌 Hadith (${result.hadithSource || "Sahih"})`,
-                          result.hadithBengali,
-                          `— ${result.hadithNarrator || ""}`,
-                        );
-                      }
-                      lines.push("", "— Sakinah AI");
-                      try {
-                        await navigator.clipboard.writeText(lines.join("\n"));
-                      } catch {
-                        // Clipboard can be blocked (permissions, insecure context); sharing is best-effort.
-                      }
-                    }}
-                    className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
-                  >
-                    <Share2 size={12} />
-                    Share
-                  </button>
+                  <ShareMenu result={result} />
                 </motion.div>
               </motion.div>
             )}
